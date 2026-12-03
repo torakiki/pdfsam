@@ -28,6 +28,7 @@ import org.sejda.model.output.FileTaskOutput;
 import org.sejda.model.parameter.base.SingleOutputTaskParameters;
 
 import java.io.File;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Paths;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -75,11 +76,17 @@ public class BrowsablePdfOutputField extends BrowsableFileField
     public void apply(SingleOutputTaskParametersBuilder<?> builder, Consumer<String> onError) {
         String output = getTextField().getText();
         if (isNotBlank(output)) {
-            var path = Paths.get(output);
-            //if not absolute, resolve against working path
-            if (!path.isAbsolute()) {
-                getTextField().setText(
-                        app().runtimeState().workingPathValue().map(w -> w.resolve(output)).orElse(path).toString());
+            try {
+                var path = Paths.get(output);
+                //if not absolute, resolve against working path
+                if (!path.isAbsolute()) {
+                    getTextField().setText(
+                            app().runtimeState().workingPathValue().map(w -> w.resolve(output)).orElse(path).toString());
+                }
+            } catch (InvalidPathException e) {
+                getTextField().validate();
+                onError.accept(invalidOutputPathMessage(e));
+                return;
             }
         }
         getTextField().validate();

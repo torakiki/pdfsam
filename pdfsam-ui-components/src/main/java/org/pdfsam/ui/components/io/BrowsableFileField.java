@@ -32,6 +32,7 @@ import org.pdfsam.model.io.OpenType;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Paths;
 import java.util.function.Consumer;
 
@@ -86,8 +87,10 @@ public class BrowsableFileField extends BrowsableField {
         if (allowEmptyString) {
             validator = Validators.validEmpty(validator);
         }
-        getTextField().setValidator(validator);
-        getTextField().setErrorMessage(buildErrorMessage(selectedFileMustExists));
+        String errorMessage = buildErrorMessage(selectedFileMustExists);
+        getTextField().setValidator(
+                openType == OpenType.SAVE ? withOutputPathValidation(validator, errorMessage) : validator);
+        getTextField().setErrorMessage(errorMessage);
     }
 
     private String buildErrorMessage(boolean selectedFileMustExists) {
@@ -110,14 +113,18 @@ public class BrowsableFileField extends BrowsableField {
             var fileChooser = Choosers.fileChooser(getBrowseWindowTitle(), fileType);
             String currentSelection = getTextField().getText();
             if (isNotBlank(currentSelection)) {
-                var path = Paths.get(currentSelection);
-                //if not absolute, resolve against working path
-                if (!path.isAbsolute()) {
-                    path = app().runtimeState().workingPathValue().map(w -> w.resolve(currentSelection)).orElse(path);
-                }
-                if (Files.exists(path)) {
-                    fileChooser.setInitialDirectory(path.getParent());
-                    fileChooser.setInitialFileName(path.getFileName().toString());
+                try {
+                    var path = Paths.get(currentSelection);
+                    //if not absolute, resolve against working path
+                    if (!path.isAbsolute()) {
+                        path = app().runtimeState().workingPathValue().map(w -> w.resolve(currentSelection)).orElse(path);
+                    }
+                    if (Files.exists(path)) {
+                        fileChooser.setInitialDirectory(path.getParent());
+                        fileChooser.setInitialFileName(path.getFileName().toString());
+                    }
+                } catch (InvalidPathException e) {
+                    // Ignore the invalid selection so the chooser can provide a valid path.
                 }
             }
             switch (openType) {
