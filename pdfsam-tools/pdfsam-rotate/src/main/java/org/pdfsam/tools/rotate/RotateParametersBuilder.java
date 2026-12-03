@@ -26,6 +26,7 @@ import org.sejda.commons.collection.NullSafeSet;
 import org.sejda.model.input.PdfSource;
 import org.sejda.model.output.SingleOrMultipleTaskOutput;
 import org.sejda.model.pdf.page.PageRange;
+import org.sejda.model.pdf.page.PagesSelection;
 import org.sejda.model.pdf.page.PredefinedSetOfPages;
 import org.sejda.model.rotation.Rotation;
 
@@ -46,13 +47,17 @@ class RotateParametersBuilder extends AbstractPdfOutputParametersBuilder<BulkRot
     private String prefix;
     private final Set<PdfRotationInput> inputs = new NullSafeSet<>();
     private Rotation rotation;
+    private Rotation evenPageRotation;
     private PredefinedSetOfPages predefinedRotationType;
 
     void addInput(PdfSource<?> source, Set<PageRange> pageSelection) {
-        if (isNull(pageSelection) || pageSelection.isEmpty()) {
-            this.inputs.add(new PdfRotationInput(source, rotation, predefinedRotationType));
+        PagesSelection[] pages = isNull(pageSelection) || pageSelection.isEmpty()
+                ? new PagesSelection[] { predefinedRotationType }
+                : pageSelection.toArray(PageRange[]::new);
+        if (evenPageRotation != null) {
+            this.inputs.add(PdfRotationInput.alternating(source, rotation, evenPageRotation, pages));
         } else {
-            this.inputs.add(new PdfRotationInput(source, rotation, pageSelection.toArray(PageRange[]::new)));
+            this.inputs.add(new PdfRotationInput(source, rotation, pages));
         }
     }
 
@@ -80,6 +85,13 @@ class RotateParametersBuilder extends AbstractPdfOutputParametersBuilder<BulkRot
 
     public void rotation(Rotation rotation) {
         this.rotation = rotation;
+        this.evenPageRotation = null;
+    }
+
+    void alternatingRotation(Rotation oddPageRotation, Rotation evenPageRotation) {
+        this.rotation = oddPageRotation;
+        this.evenPageRotation = evenPageRotation;
+        this.predefinedRotationType = PredefinedSetOfPages.ALL_PAGES;
     }
 
     public void rotationType(PredefinedSetOfPages predefinedRotationType) {

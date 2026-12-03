@@ -95,6 +95,32 @@ public class RotateParametersBuilderTest {
     }
 
     @Test
+    public void buildAlternatingRotation(@TempDir Path folder) throws IOException {
+        victim.alternatingRotation(Rotation.DEGREES_90, Rotation.DEGREES_270);
+        var source = PdfFileSource.newInstanceNoPassword(Files.createTempFile(folder, null, ".pdf").toFile());
+        victim.addInput(source, Collections.emptySet());
+        var inputs = victim.build().getInputSet();
+        assertEquals(1, inputs.size());
+        var input = inputs.iterator().next();
+        assertEquals(Set.of(1, 2, 3, 4), input.getPages(4));
+        assertEquals(Rotation.DEGREES_90, input.rotationForPage(1));
+        assertEquals(Rotation.DEGREES_270, input.rotationForPage(2));
+    }
+
+    @Test
+    public void buildAlternatingRotationWithRanges(@TempDir Path folder) throws IOException {
+        victim.alternatingRotation(Rotation.DEGREES_270, Rotation.DEGREES_90);
+        var source = PdfFileSource.newInstanceNoPassword(Files.createTempFile(folder, null, ".pdf").toFile());
+        victim.addInput(source, Set.of(new PageRange(2, 3)));
+        var inputs = victim.build().getInputSet();
+        assertEquals(1, inputs.size());
+        var input = inputs.iterator().next();
+        assertEquals(Set.of(2, 3), input.getPages(4));
+        assertEquals(Rotation.DEGREES_90, input.rotationForPage(2));
+        assertEquals(Rotation.DEGREES_270, input.rotationForPage(3));
+    }
+
+    @Test
     public void buildMultiple(@TempDir Path folder) throws IOException {
         FileOrDirectoryTaskOutput output = mock(FileOrDirectoryTaskOutput.class);
         victim.output(output);

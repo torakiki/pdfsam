@@ -51,6 +51,8 @@ public class PdfRotationInput implements PagesSelection {
     @NotNull
     public final Rotation rotation;
     @Valid
+    private final Rotation evenPageRotation;
+    @Valid
     @NotEmpty
     private final Set<PagesSelection> pageSelection = new NullSafeSet<>();
 
@@ -58,12 +60,34 @@ public class PdfRotationInput implements PagesSelection {
      * @param pages the pages selection to apply the rotation. If no page selection is specified, all pages are rotated
      */
     public PdfRotationInput(PdfSource<?> source, Rotation rotation, PagesSelection... pages) {
+        this(source, rotation, pages, null);
+    }
+
+    /**
+     * Creates an input with different rotations for odd and even pages, using one-based document page numbers.
+     * The page selection restricts which pages are rotated; an empty selection means all pages.
+     */
+    public static PdfRotationInput alternating(PdfSource<?> source, Rotation oddPageRotation, Rotation evenPageRotation,
+            PagesSelection... pages) {
+        return new PdfRotationInput(source, oddPageRotation, pages,
+                requireNonNull(evenPageRotation, "An even page rotation is expected"));
+    }
+
+    private PdfRotationInput(PdfSource<?> source, Rotation rotation, PagesSelection[] pages, Rotation evenPageRotation) {
         requireNonNull(rotation, "A rotation is expected");
         requireNonNull(source, "A valid source is expected");
         this.source = source;
         this.rotation = rotation;
+        this.evenPageRotation = evenPageRotation;
         this.pageSelection.addAll(ofNullable(pages).filter(p -> p.length > 0).map(Arrays::asList)
                 .orElseGet(() -> List.of(PredefinedSetOfPages.ALL_PAGES)));
+    }
+
+    /**
+     * @return the rotation for a selected, one-based document page number
+     */
+    public Rotation rotationForPage(int page) {
+        return evenPageRotation != null && page % 2 == 0 ? evenPageRotation : rotation;
     }
 
     @Override
@@ -76,12 +100,13 @@ public class PdfRotationInput implements PagesSelection {
     @Override
     public String toString() {
         return new ToStringBuilder(this).append("source", source).append("pageSelection", pageSelection)
-                .append("rotation", rotation).toString();
+                .append("rotation", rotation).append("evenPageRotation", evenPageRotation).toString();
     }
 
     @Override
     public int hashCode() {
-        return new HashCodeBuilder().append(source).append(pageSelection).append(rotation).toHashCode();
+        return new HashCodeBuilder().append(source).append(pageSelection).append(rotation).append(evenPageRotation)
+                .toHashCode();
     }
 
     @Override
@@ -93,6 +118,6 @@ public class PdfRotationInput implements PagesSelection {
             return false;
         }
         return new EqualsBuilder().append(source, input.source).append(rotation, input.rotation)
-                .append(pageSelection, input.pageSelection).isEquals();
+                .append(evenPageRotation, input.evenPageRotation).append(pageSelection, input.pageSelection).isEquals();
     }
 }
