@@ -22,22 +22,18 @@ import javafx.application.Platform;
 import javafx.beans.binding.IntegerExpression;
 import javafx.beans.binding.NumberBinding;
 import javafx.beans.property.SimpleIntegerProperty;
+import javafx.collections.ListChangeListener;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.control.Label;
 import javafx.scene.layout.BorderPane;
 import org.apache.commons.lang3.StringUtils;
-import org.pdfsam.eventstudio.ReferenceStrength;
-import org.pdfsam.model.pdf.PdfLoadRequest;
-import org.pdfsam.model.tool.ClearToolRequest;
 import org.pdfsam.model.tool.ToolBound;
 import org.pdfsam.model.ui.workspace.RestorableView;
-import org.pdfsam.ui.components.selection.RemoveSelectedEvent;
 import org.sejda.model.parameter.base.TaskParameters;
 
 import java.util.Map;
 
 import static org.apache.commons.lang3.StringUtils.defaultString;
-import static org.pdfsam.eventstudio.StaticStudio.eventStudio;
 import static org.pdfsam.i18n.I18nContext.i18n;
 import static org.sejda.commons.util.RequireUtils.requireArg;
 
@@ -72,18 +68,11 @@ public class MultipleSelectionPane extends BorderPane implements ToolBound, Rest
         }));
         totalValue.set(0);
         setBottom(total);
-        eventStudio().add(PdfLoadRequest.class, this::onTableItemsChange, toolBinding(), Integer.MAX_VALUE,
-                ReferenceStrength.STRONG);
-        eventStudio().add(DuplicateSelectedEvent.class, this::onTableItemsChange, toolBinding(), Integer.MAX_VALUE,
-                ReferenceStrength.STRONG);
-        eventStudio().add(ClearToolRequest.class, this::onTableItemsChange, toolBinding(), Integer.MAX_VALUE,
-                ReferenceStrength.STRONG);
-        eventStudio().add(RemoveSelectedEvent.class, this::onTableItemsChange, toolBinding(), Integer.MAX_VALUE,
-                ReferenceStrength.STRONG);
-
+        table.getItems().addListener((ListChangeListener<SelectionTableRowData>) change -> onTableItemsChange());
+        onTableItemsChange();
     }
 
-    private void onTableItemsChange(Object event) {
+    private void onTableItemsChange() {
         NumberBinding binding = IntegerExpression.integerExpression(new SimpleIntegerProperty(0)).add(0);
         for (var data : table.getItems()) {
             binding = binding.add(data.selectedPages);
