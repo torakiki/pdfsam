@@ -51,7 +51,8 @@ public class BrowsableOutputDirectoryField extends BrowsableDirectoryField
 
     BrowsableOutputDirectoryField(ApplicationContext context) {
         context.persistentSettings().get(WORKING_PATH).ifPresent(getTextField()::setText);
-        getTextField().setValidator(and(nonBlank(), v -> !Files.isRegularFile(Paths.get(v))));
+        getTextField().setValidator(withOutputPathValidation(and(nonBlank(), v -> !Files.isRegularFile(Paths.get(v))),
+                i18n().tr("Select an existing directory")));
         setFieldPromptAndAccessibleText(i18n().tr("Output directory"));
         setBrowseButtonAccessibleText(i18n().tr("Browse for output directory"));
     }
@@ -71,7 +72,7 @@ public class BrowsableOutputDirectoryField extends BrowsableDirectoryField
                 onError.accept(i18n().tr("An existing output directory is required"));
             }
         } else {
-            onError.accept(i18n().tr("The output directory is required"));
+            onError.accept(getTextField().getErrorMessage());
         }
     }
 }

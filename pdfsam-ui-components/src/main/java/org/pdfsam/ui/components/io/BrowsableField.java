@@ -26,19 +26,23 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.input.Clipboard;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import org.pdfsam.core.support.validation.Validator;
 import org.pdfsam.model.ui.workspace.RestorableView;
 import org.pdfsam.ui.components.commons.ValidableTextField;
 import org.pdfsam.ui.components.support.FXValidationSupport;
 import org.pdfsam.ui.components.support.Style;
 
 import java.io.File;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
 import static org.apache.commons.lang3.StringUtils.EMPTY;
 import static org.apache.commons.lang3.StringUtils.defaultString;
+import static org.apache.commons.lang3.StringUtils.isNotBlank;
 import static org.pdfsam.i18n.I18nContext.i18n;
 
 /**
@@ -107,6 +111,28 @@ abstract class BrowsableField extends HBox implements RestorableView {
      */
     public ValidableTextField getTextField() {
         return textField;
+    }
+
+    /**
+     * Adds OS-specific path validation while preserving the original field validator.
+     */
+    protected Validator<String> withOutputPathValidation(Validator<String> validator, String errorMessage) {
+        return value -> {
+            try {
+                if (isNotBlank(value)) {
+                    Paths.get(value);
+                }
+                textField.setErrorMessage(errorMessage);
+                return validator.isValid(value);
+            } catch (InvalidPathException e) {
+                textField.setErrorMessage(invalidOutputPathMessage(e));
+                return false;
+            }
+        };
+    }
+
+    protected String invalidOutputPathMessage(InvalidPathException e) {
+        return i18n().tr("Invalid output path: {0}", e.getReason());
     }
 
     @Override
