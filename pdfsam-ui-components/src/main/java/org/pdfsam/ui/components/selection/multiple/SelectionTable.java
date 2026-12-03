@@ -60,9 +60,11 @@ import org.kordamp.ikonli.Ikon;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.kordamp.ikonli.unicons.UniconsLine;
 import org.pdfsam.core.context.BooleanPersistentProperty;
+import org.pdfsam.core.io.Choosers;
 import org.pdfsam.core.support.EncryptionUtils;
 import org.pdfsam.eventstudio.annotation.EventListener;
 import org.pdfsam.eventstudio.annotation.EventStation;
+import org.pdfsam.model.io.FileType;
 import org.pdfsam.model.io.NativeOpenFileRequest;
 import org.pdfsam.model.pdf.PdfDescriptorLoadingStatus;
 import org.pdfsam.model.pdf.PdfDocumentDescriptor;
@@ -212,6 +214,12 @@ public class SelectionTable extends TableView<SelectionTableRowData> implements 
     }
 
     private void initItemsSectionContextMenu(ContextMenu contextMenu, boolean canDuplicate, boolean canMove) {
+
+        MenuItem replaceSelected = createMenuItem(i18n().tr("Replace document"), null);
+        replaceSelected.setOnAction(e -> chooseReplacement());
+        contextMenu.getItems().add(replaceSelected);
+        selectionChangedConsumer = selectionChangedConsumer.andThen(
+                e -> replaceSelected.setDisable(!e.isSingleSelection()));
 
         MenuItem removeSelected = createMenuItem(i18n().tr("Remove"), UniconsLine.MINUS);
         removeSelected.setOnAction(e -> eventStudio().broadcast(new RemoveSelectedEvent(), toolBinding()));
@@ -579,6 +587,51 @@ public class SelectionTable extends TableView<SelectionTableRowData> implements 
         getItems().forEach(d -> d.descriptor().releaseAll());
         getSelectionModel().clearSelection();
         getItems().clear();
+    }
+
+    private void chooseReplacement() {
+        if (getSelectionModel().getSelectedIndices().size() != 1) {
+            return;
+        }
+        var chooser = Choosers.fileChooser(i18n().tr("Replace document"), FileType.PDF);
+        var parent = getSelectionModel().getSelectedItem().descriptor().getFile().getAbsoluteFile().getParentFile();
+        if (parent != null && parent.isDirectory()) {
+            chooser.setInitialDirectory(parent.toPath());
+        }
+        var replacement = chooser.showOpenSingleDialog(getScene().getWindow());
+        if (replacement != null) {
+            replaceSelectedDocument(replacement.toFile());
+        }
+    }
+
+    /**
+     * Replace the selected row in place, keeping user settings but loading fresh document metadata.
+     */
+    void replaceSelectedDocument(File replacement) {
+        if (replacement == null || !replacement.isFile() || !FileType.PDF.matches(replacement.getName())
+                || getSelectionModel().getSelectedIndices().size() != 1) {
+            return;
+        }
+        var previous = getSelectionModel().getSelectedItem();
+        if (previous.descriptor().getFile().equals(replacement)) {
+            return;
+        }
+        var descriptor = PdfDocumentDescriptor.newDescriptorNoPassword(replacement);
+        var row = new SelectionTableRowData(descriptor);
+        row.pageSelection.set(previous.pageSelection.get());
+        row.pace.set(previous.pace.get());
+        row.reverse.set(previous.reverse.get());
+
+        getSortOrder().clear();
+        int index = getItems().indexOf(previous);
+        getItems().set(index, row);
+        previous.invalidate();
+        getSelectionModel().clearAndSelect(index);
+        getFocusModel().focus(index);
+
+        var loadEvent = new PdfLoadRequest(toolBinding());
+        loadEvent.add(descriptor);
+        eventStudio().broadcast(loadEvent);
     }
 
     @EventListener
