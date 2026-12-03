@@ -74,6 +74,9 @@ public class ValidableTextField extends TextField {
                 setAccessibleText(errorTooltipManager.tooltip.getText());
                 notifyAccessibleAttributeChanged(AccessibleAttribute.TEXT);
             } else {
+                if (errorTooltipManager != null) {
+                    errorTooltipManager.hideTooltip();
+                }
                 setAccessibleText(null);
             }
         });
@@ -106,11 +109,24 @@ public class ValidableTextField extends TextField {
      * Set the error message to display as a tooltip if the status is invalid
      */
     public void setErrorMessage(String message) {
+        if (errorTooltipManager != null) {
+            if (errorTooltipManager.tooltip.getText().equals(message)) {
+                return;
+            }
+            errorTooltipManager.hideTooltip();
+        }
         if (isNotBlank(message)) {
             this.errorTooltipManager = new ErrorTooltipManager(message);
         } else {
             this.errorTooltipManager = null;
         }
+    }
+
+    /**
+     * @return the configured validation error message, or null if no message is set
+     */
+    public String getErrorMessage() {
+        return errorTooltipManager == null ? null : errorTooltipManager.tooltip.getText();
     }
 
     public void setOnEnterValidation(final boolean active) {
@@ -188,6 +204,15 @@ public class ValidableTextField extends TextField {
                 activationTimer.stop();
                 activationTimer.playFromStart();
             }
+        }
+
+        private void hideTooltip() {
+            activationTimer.stop();
+            hideTimer.stop();
+            if (tooltip.isShowing()) {
+                tooltip.hide();
+            }
+            active = false;
         }
 
         private Point2D getDisplayCoordiantes(Window owner, Scene scene) {
