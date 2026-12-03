@@ -27,6 +27,7 @@ import org.sejda.model.rotation.Rotation;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -74,6 +75,27 @@ public class PdfRotationInputTest {
         Set<Integer> pages = victim.getPages(3);
         assertEquals(1, pages.size());
         assertTrue(pages.contains(2));
+    }
+
+    @Test
+    public void alternatingRotationUsesOriginalPageParity() {
+        var source = mock(PdfSource.class);
+        var victim = PdfRotationInput.alternating(source, Rotation.DEGREES_90, Rotation.DEGREES_270,
+                new PageRange(2, 4));
+        assertEquals(Set.of(2, 3, 4), victim.getPages(5));
+        assertEquals(Rotation.DEGREES_270, victim.rotationForPage(2));
+        assertEquals(Rotation.DEGREES_90, victim.rotationForPage(3));
+        assertEquals(Rotation.DEGREES_270, victim.rotationForPage(4));
+        assertEquals(victim, PdfRotationInput.alternating(source, Rotation.DEGREES_90, Rotation.DEGREES_270,
+                new PageRange(2, 4)));
+        assertNotEquals(victim, new PdfRotationInput(source, Rotation.DEGREES_90, new PageRange(2, 4)));
+    }
+
+    @Test
+    public void singleRotationIsUnchanged() {
+        var victim = new PdfRotationInput(mock(PdfSource.class), Rotation.DEGREES_180);
+        assertEquals(Rotation.DEGREES_180, victim.rotationForPage(1));
+        assertEquals(Rotation.DEGREES_180, victim.rotationForPage(2));
     }
 
     @Test

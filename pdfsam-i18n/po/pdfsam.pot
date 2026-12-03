@@ -58,6 +58,12 @@ msgstr ""
 msgid "Odd pages"
 msgstr ""
 
+msgid "Odd clockwise, even counterclockwise (90°)"
+msgstr ""
+
+msgid "Odd counterclockwise, even clockwise (90°)"
+msgstr ""
+
 msgid "90 degrees clockwise"
 msgstr ""
 
@@ -73,7 +79,9 @@ msgstr ""
 msgid "Page selection for rotation"
 msgstr ""
 
-msgid "Choose which pages to rotate: all, even, or odd"
+msgid ""
+"Choose which pages to rotate, or rotate odd and even pages in opposite "
+"directions"
 msgstr ""
 
 msgid "Rotation angle"

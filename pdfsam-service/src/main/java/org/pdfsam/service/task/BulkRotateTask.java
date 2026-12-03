@@ -82,7 +82,7 @@ public class BulkRotateTask extends BaseTask<BulkRotateParameters> {
 
                 PdfRotator rotator = new PdfRotator(documentHandler.getUnderlyingPDDocument());
                 for (Integer page : input.getPages(documentHandler.getNumberOfPages())) {
-                    rotator.rotate(page, input.rotation);
+                    rotator.rotate(page, input.rotationForPage(page));
                 }
                 documentHandler.setVersionOnPDDocument(parameters.getVersion());
                 documentHandler.setCompressionPolicy(parameters.compressionPolicy());
