@@ -20,10 +20,13 @@ package org.pdfsam.ui.components.io;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.pdfsam.core.support.params.SingleOutputTaskParametersBuilder;
 import org.pdfsam.test.JavaFxThreadExtension;
+import org.pdfsam.ui.components.support.FXValidationSupport.ValidationState;
 
 import java.io.File;
 import java.io.IOException;
@@ -33,11 +36,15 @@ import java.util.function.Consumer;
 
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasProperty;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.hamcrest.MockitoHamcrest.argThat;
 
 /**
@@ -72,5 +79,32 @@ public class BrowsablePdfOutputFieldTest {
         victim.apply(builder, onError);
         verify(builder, never()).output(any());
         verify(onError).accept(anyString());
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    public void invalidOutputPathAndRecovery(@TempDir Path folder) {
+        var victim = new BrowsablePdfOutputField("ToolId");
+        var field = victim.getTextField();
+        field.setText(folder.toAbsolutePath() + "\\merged:test.pdf");
+        field.validate();
+        assertEquals(ValidationState.INVALID, field.getValidationState());
+        assertTrue(field.getParent().getStyleClass().contains("invalid"));
+        assertTrue(field.getErrorMessage().contains("<:>"));
+
+        victim.apply(builder, onError);
+        verify(builder, never()).output(any());
+        verify(onError).accept(field.getErrorMessage());
+
+        var valid = folder.resolve("merged.pdf").toFile();
+        field.setText(valid.getAbsolutePath());
+        field.validate();
+        assertEquals(ValidationState.VALID, field.getValidationState());
+        assertFalse(field.getParent().getStyleClass().contains("invalid"));
+        assertFalse(field.getErrorMessage().contains("<:>"));
+
+        victim.apply(builder, onError);
+        verify(builder).output(argThat(hasProperty("destination", equalTo(valid))));
+        verifyNoMoreInteractions(onError);
     }
 }
