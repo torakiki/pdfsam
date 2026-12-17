@@ -22,7 +22,7 @@ import javafx.application.Platform;
 import javafx.beans.binding.IntegerExpression;
 import javafx.beans.binding.NumberBinding;
 import javafx.beans.property.SimpleIntegerProperty;
-import javafx.collections.ListChangeListener;
+import javafx.collections.ListChangeListener.Change;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.control.Label;
 import javafx.scene.layout.BorderPane;
@@ -66,9 +66,8 @@ public class MultipleSelectionPane extends BorderPane implements ToolBound, Rest
             total.setText(i18n().tr("Total pages: {0}", newValue.toString()));
             total.notifyAccessibleAttributeChanged(AccessibleAttribute.TEXT);
         }));
-        totalValue.set(0);
         setBottom(total);
-        table.getItems().addListener((ListChangeListener<SelectionTableRowData>) change -> onTableItemsChange());
+        table.getItems().addListener((Change<? extends SelectionTableRowData> c) -> onTableItemsChange());
         onTableItemsChange();
     }
 
