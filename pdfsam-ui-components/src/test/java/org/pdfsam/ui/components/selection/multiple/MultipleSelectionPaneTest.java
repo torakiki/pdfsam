@@ -23,6 +23,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -102,4 +103,22 @@ class MultipleSelectionPaneTest {
         assertThat(robot.lookup("#total-label").queryAs(Label.class).getText()).contains("9");
 
     }
+
+
+    @Test
+    public void totalIsUpdatedAfterWorkspaceRestore() {
+        var prefix = Optional.ofNullable(victim.table().getId()).orElse("");
+        var data = Map.of(
+                prefix + "input.size", "1",
+                prefix + "input.0", folder.resolve("temp.pdf").toString());
+
+        WaitForAsyncUtils.waitForAsyncFx(2000, () -> {
+            victim.restoreStateFrom(data);
+            victim.table().getItems().get(0).descriptor().pages(7);
+        });
+        WaitForAsyncUtils.waitForFxEvents();
+
+        assertThat(robot.lookup("#total-label").queryAs(Label.class).getText()).contains("7");
+    }
+
 }
