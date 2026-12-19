@@ -45,15 +45,33 @@ import static org.pdfsam.i18n.I18nContext.i18n;
 class RotateOptionsPane extends HBox
         implements TaskParametersBuildStep<RotateParametersBuilder>, RestorableView, ResettableView {
 
-    private final ComboBox<ComboItem<PredefinedSetOfPages>> rotationType = new ComboBox<>();
+    enum RotationMode {
+        ALL_PAGES, EVEN_PAGES, ODD_PAGES, ODD_CLOCKWISE_EVEN_COUNTERCLOCKWISE, ODD_COUNTERCLOCKWISE_EVEN_CLOCKWISE;
+
+        boolean isAlternating() {
+            return this == ODD_CLOCKWISE_EVEN_COUNTERCLOCKWISE || this == ODD_COUNTERCLOCKWISE_EVEN_CLOCKWISE;
+        }
+    }
+
+    private final ComboBox<ComboItem<RotationMode>> rotationType = new ComboBox<>();
     private final ComboBox<ComboItem<Rotation>> rotation = new ComboBox<>();
 
     RotateOptionsPane() {
         super(Style.DEFAULT_SPACING);
-        this.rotationType.getItems().add(new ComboItem<>(PredefinedSetOfPages.ALL_PAGES, i18n().tr("All pages")));
-        this.rotationType.getItems().add(new ComboItem<>(PredefinedSetOfPages.EVEN_PAGES, i18n().tr("Even pages")));
-        this.rotationType.getItems().add(new ComboItem<>(PredefinedSetOfPages.ODD_PAGES, i18n().tr("Odd pages")));
+        this.rotationType.getItems().add(new ComboItem<>(RotationMode.ALL_PAGES, i18n().tr("All pages")));
+        this.rotationType.getItems().add(new ComboItem<>(RotationMode.EVEN_PAGES, i18n().tr("Even pages")));
+        this.rotationType.getItems().add(new ComboItem<>(RotationMode.ODD_PAGES, i18n().tr("Odd pages")));
+        this.rotationType.getItems().add(new ComboItem<>(RotationMode.ODD_CLOCKWISE_EVEN_COUNTERCLOCKWISE,
+                i18n().tr("Odd clockwise, even counterclockwise (90°)")));
+        this.rotationType.getItems().add(new ComboItem<>(RotationMode.ODD_COUNTERCLOCKWISE_EVEN_CLOCKWISE,
+                i18n().tr("Odd counterclockwise, even clockwise (90°)")));
         this.rotationType.setId("rotationType");
+        this.rotationType.valueProperty().addListener((observable, oldValue, newValue) -> {
+            boolean alternating = newValue != null && newValue.key().isAlternating();
+            this.rotation.setDisable(alternating);
+            this.rotation.setVisible(!alternating);
+            this.rotation.setManaged(!alternating);
+        });
 
         this.rotation.getItems().add(new ComboItem<>(Rotation.DEGREES_90, i18n().tr("90 degrees clockwise")));
         this.rotation.getItems().add(new ComboItem<>(Rotation.DEGREES_180, i18n().tr("180 degrees clockwise")));
@@ -67,7 +85,8 @@ class RotateOptionsPane extends HBox
         var rotateLabel = new Label(i18n().tr("Rotate") + " ");
         rotateLabel.setLabelFor(this.rotationType);
         this.rotationType.setAccessibleText(i18n().tr("Page selection for rotation"));
-        this.rotationType.setAccessibleHelp(i18n().tr("Choose which pages to rotate: all, even, or odd"));
+        this.rotationType.setAccessibleHelp(
+                i18n().tr("Choose which pages to rotate, or rotate odd and even pages in opposite directions"));
         this.rotation.setAccessibleText(i18n().tr("Rotation angle"));
         this.rotation.setAccessibleHelp(i18n().tr("Choose the rotation angle to apply"));
         getChildren().addAll(rotateLabel, this.rotationType, this.rotation);
@@ -81,8 +100,17 @@ class RotateOptionsPane extends HBox
 
     @Override
     public void apply(RotateParametersBuilder builder, Consumer<String> onError) {
-        builder.rotation(rotation.getSelectionModel().getSelectedItem().key());
-        builder.rotationType(rotationType.getSelectionModel().getSelectedItem().key());
+        var mode = rotationType.getSelectionModel().getSelectedItem().key();
+        switch (mode) {
+            case ODD_CLOCKWISE_EVEN_COUNTERCLOCKWISE ->
+                    builder.alternatingRotation(Rotation.DEGREES_90, Rotation.DEGREES_270);
+            case ODD_COUNTERCLOCKWISE_EVEN_CLOCKWISE ->
+                    builder.alternatingRotation(Rotation.DEGREES_270, Rotation.DEGREES_90);
+            default -> {
+                builder.rotation(rotation.getSelectionModel().getSelectedItem().key());
+                builder.rotationType(PredefinedSetOfPages.valueOf(mode.name()));
+            }
+        }
     }
 
     @Override
@@ -98,7 +126,7 @@ class RotateOptionsPane extends HBox
         Optional.ofNullable(data.get("rotation")).map(Rotation::valueOf)
                 .flatMap(key -> this.rotation.getItems().stream().filter(i -> i.key().equals(key)).findFirst())
                 .ifPresent(this.rotation.getSelectionModel()::select);
-        Optional.ofNullable(data.get("rotationType")).map(PredefinedSetOfPages::valueOf)
+        Optional.ofNullable(data.get("rotationType")).map(RotationMode::valueOf)
                 .flatMap(key -> this.rotationType.getItems().stream().filter(i -> i.key().equals(key)).findFirst())
                 .ifPresent(this.rotationType.getSelectionModel()::select);
     }

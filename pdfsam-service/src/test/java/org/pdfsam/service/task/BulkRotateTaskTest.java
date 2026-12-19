@@ -103,6 +103,58 @@ public class BulkRotateTaskTest extends BaseTaskTest<BulkRotateParameters> {
     }
 
     @Test
+    public void testOddClockwiseEvenCounterclockwise() throws IOException {
+        parameters = new BulkRotateParameters();
+        parameters.addInput(PdfRotationInput.alternating(shortInput(), Rotation.DEGREES_90, Rotation.DEGREES_270));
+        parameters.setExistingOutputPolicy(ExistingOutputPolicy.OVERWRITE);
+        testContext.directoryOutputTo(parameters);
+        execute(parameters);
+        testContext.assertTaskCompleted();
+        testContext.assertOutputSize(1);
+        testContext.assertPages(4).forEachPdfOutput(d -> {
+            assertEquals(90, d.getPage(0).getRotation());
+            assertEquals(270, d.getPage(1).getRotation());
+            assertEquals(90, d.getPage(2).getRotation());
+            assertEquals(270, d.getPage(3).getRotation());
+        });
+    }
+
+    @Test
+    public void testOddCounterclockwiseEvenClockwise() throws IOException {
+        parameters = new BulkRotateParameters();
+        parameters.addInput(PdfRotationInput.alternating(shortInput(), Rotation.DEGREES_270, Rotation.DEGREES_90));
+        parameters.setExistingOutputPolicy(ExistingOutputPolicy.OVERWRITE);
+        testContext.directoryOutputTo(parameters);
+        execute(parameters);
+        testContext.assertTaskCompleted();
+        testContext.assertOutputSize(1);
+        testContext.assertPages(4).forEachPdfOutput(d -> {
+            assertEquals(270, d.getPage(0).getRotation());
+            assertEquals(90, d.getPage(1).getRotation());
+            assertEquals(270, d.getPage(2).getRotation());
+            assertEquals(90, d.getPage(3).getRotation());
+        });
+    }
+
+    @Test
+    public void testAlternatingRotationWithPageRange() throws IOException {
+        parameters = new BulkRotateParameters();
+        parameters.addInput(PdfRotationInput.alternating(shortInput(), Rotation.DEGREES_90, Rotation.DEGREES_270,
+                new PageRange(2, 3)));
+        parameters.setExistingOutputPolicy(ExistingOutputPolicy.OVERWRITE);
+        testContext.directoryOutputTo(parameters);
+        execute(parameters);
+        testContext.assertTaskCompleted();
+        testContext.assertOutputSize(1);
+        testContext.assertPages(4).forEachPdfOutput(d -> {
+            assertEquals(0, d.getPage(0).getRotation());
+            assertEquals(270, d.getPage(1).getRotation());
+            assertEquals(90, d.getPage(2).getRotation());
+            assertEquals(0, d.getPage(3).getRotation());
+        });
+    }
+
+    @Test
     public void testExecuteEncrypted() throws IOException {
         setUpParametersEncrypted();
         testContext.directoryOutputTo(parameters);
