@@ -19,6 +19,10 @@
 package org.pdfsam.core.support.validation;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.pdfsam.model.io.FileType;
+
+import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -34,6 +38,42 @@ public class ValidatorsTest {
         assertFalse(victim.isValid(" "));
         assertFalse(not(victim).isValid("dads"));
         assertTrue(not(victim).isValid(" "));
+    }
+
+    @Test
+    public void existingDirectoryRejectsInvalidPath() {
+        Validator<String> victim = Validators.existingDirectory();
+        assertFalse(victim.isValid("invalid\0dir"));
+    }
+
+    @Test
+    public void existingDirectoryRequiresExistingDirectory(@TempDir Path folder) {
+        Validator<String> victim = Validators.existingDirectory();
+        assertTrue(victim.isValid(folder.toString()));
+        assertFalse(victim.isValid(folder.resolve("missing").toString()));
+    }
+
+    @Test
+    public void validPathRejectsInvalidInput() {
+        Validator<String> victim = Validators.validPath();
+        assertFalse(victim.isValid("invalid\0path"));
+        assertFalse(victim.isValid(""));
+        assertFalse(victim.isValid(" "));
+        assertFalse(victim.isValid(null));
+    }
+
+    @Test
+    public void validPathAcceptsNonExistingPath(@TempDir Path folder) {
+        Validator<String> victim = Validators.validPath();
+        assertTrue(victim.isValid(folder.resolve("output.pdf").toString()));
+    }
+
+    @Test
+    public void validPathComposesWithFileType(@TempDir Path folder) {
+        Validator<String> victim = and(Validators.validPath(), Validators.fileType(FileType.PDF, false));
+        assertFalse(victim.isValid("invalid\0file.pdf"));
+        assertFalse(victim.isValid(folder.resolve("output.txt").toString()));
+        assertTrue(victim.isValid(folder.resolve("output.pdf").toString()));
     }
 
     @Test

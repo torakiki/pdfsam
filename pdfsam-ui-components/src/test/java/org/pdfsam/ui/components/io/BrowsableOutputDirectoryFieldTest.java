@@ -20,8 +20,6 @@ package org.pdfsam.ui.components.io;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledOnOs;
-import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.pdfsam.core.context.ApplicationContext;
@@ -37,7 +35,9 @@ import org.sejda.model.parameter.base.MultipleOutputTaskParameters;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Optional;
 import java.util.function.Consumer;
 
@@ -45,6 +45,7 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasProperty;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -55,6 +56,7 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.mockito.hamcrest.MockitoHamcrest.argThat;
 import static org.pdfsam.eventstudio.StaticStudio.eventStudio;
+import static org.pdfsam.i18n.I18nContext.i18n;
 
 /**
  * @author Andrea Vacondio
@@ -102,7 +104,7 @@ public class BrowsableOutputDirectoryFieldTest {
         victim.getTextField().setText("  ");
         victim.apply(builder, onError);
         verify(builder, never()).output(any());
-        verify(onError).accept(anyString());
+        verify(onError).accept(i18n().tr("The output directory is required"));
     }
 
     @Test
@@ -139,26 +141,27 @@ public class BrowsableOutputDirectoryFieldTest {
     }
 
     @Test
-    @EnabledOnOs(OS.WINDOWS)
     public void invalidOutputPathAndRecovery(@TempDir Path folder) {
         var victim = new BrowsableOutputDirectoryField(context);
         var field = victim.getTextField();
-        field.setText(folder.toAbsolutePath() + "\\invalid:directory");
+        // A colon is invalid on Windows; an unpaired surrogate is invalid on Unix.
+        String invalidPath = "invalid:\uD800directory";
+        field.setText(invalidPath);
+        assertEquals(invalidPath, field.getText());
+        var failure = assertThrows(InvalidPathException.class, () -> Paths.get(invalidPath));
         field.validate();
         assertEquals(ValidationState.INVALID, field.getValidationState());
         assertTrue(field.getParent().getStyleClass().contains("invalid"));
-        assertTrue(field.getErrorMessage().contains("<:>"));
 
         victim.apply(builder, onError);
         verify(builder, never()).output(any());
-        verify(onError).accept(field.getErrorMessage());
+        verify(onError).accept(i18n().tr("Invalid output path: {0}", failure.getReason()));
 
         var valid = folder.toFile();
         field.setText(valid.getAbsolutePath());
         field.validate();
         assertEquals(ValidationState.VALID, field.getValidationState());
         assertFalse(field.getParent().getStyleClass().contains("invalid"));
-        assertFalse(field.getErrorMessage().contains("<:>"));
 
         victim.apply(builder, onError);
         verify(builder).output(argThat(hasProperty("destination", equalTo(valid))));

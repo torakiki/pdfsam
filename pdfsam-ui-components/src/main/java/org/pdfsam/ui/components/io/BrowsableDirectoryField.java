@@ -26,14 +26,10 @@ import org.pdfsam.core.io.Choosers;
 
 import java.io.File;
 import java.nio.file.Files;
-import java.nio.file.InvalidPathException;
-import java.nio.file.Paths;
 import java.util.List;
 import java.util.function.Consumer;
 
 import static java.util.Objects.nonNull;
-import static org.apache.commons.lang3.StringUtils.isNotBlank;
-import static org.pdfsam.core.context.ApplicationContext.app;
 import static org.pdfsam.i18n.I18nContext.i18n;
 
 /**
@@ -67,21 +63,8 @@ public class BrowsableDirectoryField extends BrowsableField {
         @Override
         public void handle(ActionEvent event) {
             var directoryChooser = Choosers.directoryChooser(getBrowseWindowTitle());
-            String currentSelection = getTextField().getText();
-            if (isNotBlank(currentSelection)) {
-                try {
-                    var path = Paths.get(currentSelection);
-                    //if not absolute, resolve against working path
-                    if (!path.isAbsolute()) {
-                        path = app().runtimeState().workingPathValue().map(w -> w.resolve(currentSelection)).orElse(path);
-                    }
-                    if (Files.exists(path)) {
-                        directoryChooser.setInitialDirectory(path);
-                    }
-                } catch (InvalidPathException e) {
-                    // Ignore the invalid selection so the chooser can provide a valid path.
-                }
-            }
+            resolvePath(getTextField().getText(), true, e -> { }).filter(Files::exists)
+                    .ifPresent(directoryChooser::setInitialDirectory);
             setTextFromFile(directoryChooser.showDialog(getTextField().getScene().getWindow()));
         }
     }

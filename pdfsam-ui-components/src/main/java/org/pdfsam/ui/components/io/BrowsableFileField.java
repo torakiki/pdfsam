@@ -32,13 +32,9 @@ import org.pdfsam.model.io.OpenType;
 
 import java.io.File;
 import java.nio.file.Files;
-import java.nio.file.InvalidPathException;
-import java.nio.file.Paths;
 import java.util.function.Consumer;
 
-import static org.apache.commons.lang3.StringUtils.isNotBlank;
 import static org.apache.commons.lang3.StringUtils.trim;
-import static org.pdfsam.core.context.ApplicationContext.app;
 import static org.pdfsam.i18n.I18nContext.i18n;
 
 /**
@@ -83,14 +79,13 @@ public class BrowsableFileField extends BrowsableField {
      * Configure validation for the field
      */
     public void enforceValidation(boolean selectedFileMustExists, boolean allowEmptyString) {
-        Validator<String> validator = Validators.fileType(fileType, selectedFileMustExists);
+        Validator<String> validator = Validators.and(Validators.validPath(),
+                Validators.fileType(fileType, selectedFileMustExists));
         if (allowEmptyString) {
             validator = Validators.validEmpty(validator);
         }
-        String errorMessage = buildErrorMessage(selectedFileMustExists);
-        getTextField().setValidator(
-                openType == OpenType.SAVE ? withOutputPathValidation(validator, errorMessage) : validator);
-        getTextField().setErrorMessage(errorMessage);
+        getTextField().setValidator(validator);
+        getTextField().setErrorMessage(buildErrorMessage(selectedFileMustExists));
     }
 
     private String buildErrorMessage(boolean selectedFileMustExists) {
@@ -111,22 +106,11 @@ public class BrowsableFileField extends BrowsableField {
         @Override
         public void handle(ActionEvent event) {
             var fileChooser = Choosers.fileChooser(getBrowseWindowTitle(), fileType);
-            String currentSelection = getTextField().getText();
-            if (isNotBlank(currentSelection)) {
-                try {
-                    var path = Paths.get(currentSelection);
-                    //if not absolute, resolve against working path
-                    if (!path.isAbsolute()) {
-                        path = app().runtimeState().workingPathValue().map(w -> w.resolve(currentSelection)).orElse(path);
-                    }
-                    if (Files.exists(path)) {
+            resolvePath(getTextField().getText(), true, e -> { }).filter(Files::exists)
+                    .ifPresent(path -> {
                         fileChooser.setInitialDirectory(path.getParent());
                         fileChooser.setInitialFileName(path.getFileName().toString());
-                    }
-                } catch (InvalidPathException e) {
-                    // Ignore the invalid selection so the chooser can provide a valid path.
-                }
-            }
+                    });
             switch (openType) {
             case SAVE -> setTextFromFile(fileChooser.showSaveDialog(getTextField().getScene().getWindow()));
             case OPEN -> setTextFromFile(fileChooser.showOpenSingleDialog(getTextField().getScene().getWindow()));
