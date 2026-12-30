@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.pdfsam.model.ui.ComboItem;
 import org.pdfsam.test.ClearEventStudioExtension;
+import org.pdfsam.tools.rotate.RotateOptionsPane.RotationMode;
 import org.sejda.model.pdf.page.PredefinedSetOfPages;
 import org.sejda.model.rotation.Rotation;
 import org.testfx.api.FxRobot;
@@ -37,6 +38,8 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -82,28 +85,99 @@ public class RotateOptionsPaneTest   {
 
     @Test
     public void restoreStateFrom() {
-        ComboBox<ComboItem<PredefinedSetOfPages>> rotationType = robot.lookup("#rotationType").queryComboBox();
+        ComboBox<ComboItem<RotationMode>> rotationType = robot.lookup("#rotationType").queryComboBox();
         ComboBox<ComboItem<Rotation>> rotation = robot.lookup("#rotation").queryComboBox();
         Map<String, String> data = new HashMap<>();
         data.put("rotation", Rotation.DEGREES_270.toString());
         data.put("rotationType", PredefinedSetOfPages.EVEN_PAGES.toString());
         WaitForAsyncUtils.waitForAsyncFx(2000, () -> victim.restoreStateFrom(data));
         assertEquals(Rotation.DEGREES_270, rotation.getSelectionModel().getSelectedItem().key());
-        assertEquals(PredefinedSetOfPages.EVEN_PAGES, rotationType.getSelectionModel().getSelectedItem().key());
+        assertEquals(RotationMode.EVEN_PAGES, rotationType.getSelectionModel().getSelectedItem().key());
+    }
+
+    @Test
+    public void applyOddClockwiseEvenCounterclockwise() {
+        var builder = mock(RotateParametersBuilder.class);
+        Consumer<String> onError = mock(Consumer.class);
+        selectRotationMode(RotationMode.ODD_CLOCKWISE_EVEN_COUNTERCLOCKWISE);
+        WaitForAsyncUtils.waitForAsyncFx(2000, () -> victim.apply(builder, onError));
+        verify(builder).alternatingRotation(Rotation.DEGREES_90, Rotation.DEGREES_270);
+        verify(onError, never()).accept(anyString());
+    }
+
+    @Test
+    public void applyOddCounterclockwiseEvenClockwise() {
+        var builder = mock(RotateParametersBuilder.class);
+        Consumer<String> onError = mock(Consumer.class);
+        selectRotationMode(RotationMode.ODD_COUNTERCLOCKWISE_EVEN_CLOCKWISE);
+        WaitForAsyncUtils.waitForAsyncFx(2000, () -> victim.apply(builder, onError));
+        verify(builder).alternatingRotation(Rotation.DEGREES_270, Rotation.DEGREES_90);
+        verify(onError, never()).accept(anyString());
+    }
+
+    @Test
+    public void rotationAngleUnavailableForAlternatingModes() {
+        ComboBox<ComboItem<Rotation>> rotation = robot.lookup("#rotation").queryComboBox();
+        selectRotationMode(RotationMode.ODD_CLOCKWISE_EVEN_COUNTERCLOCKWISE);
+        assertTrue(rotation.isDisabled());
+        assertFalse(rotation.isVisible());
+        selectRotationMode(RotationMode.ODD_COUNTERCLOCKWISE_EVEN_CLOCKWISE);
+        assertTrue(rotation.isDisabled());
+        assertFalse(rotation.isVisible());
+        selectRotationMode(RotationMode.ALL_PAGES);
+        assertFalse(rotation.isDisabled());
+        assertTrue(rotation.isVisible());
+    }
+
+    @Test
+    public void saveAlternatingRotationMode() {
+        selectRotationMode(RotationMode.ODD_CLOCKWISE_EVEN_COUNTERCLOCKWISE);
+        Map<String, String> data = new HashMap<>();
+        victim.saveStateTo(data);
+        assertEquals(RotationMode.ODD_CLOCKWISE_EVEN_COUNTERCLOCKWISE.name(), data.get("rotationType"));
+    }
+
+    @Test
+    public void restoreAlternatingRotationMode() {
+        ComboBox<ComboItem<RotationMode>> rotationType = robot.lookup("#rotationType").queryComboBox();
+        ComboBox<ComboItem<Rotation>> rotation = robot.lookup("#rotation").queryComboBox();
+        Map<String, String> data = new HashMap<>();
+        data.put("rotationType", RotationMode.ODD_CLOCKWISE_EVEN_COUNTERCLOCKWISE.name());
+        WaitForAsyncUtils.waitForAsyncFx(2000, () -> victim.restoreStateFrom(data));
+        assertEquals(RotationMode.ODD_CLOCKWISE_EVEN_COUNTERCLOCKWISE, rotationType.getValue().key());
+        assertTrue(rotation.isDisabled());
+        assertFalse(rotation.isVisible());
+    }
+
+    @Test
+    public void resetAlternatingRotationMode() {
+        ComboBox<ComboItem<RotationMode>> rotationType = robot.lookup("#rotationType").queryComboBox();
+        ComboBox<ComboItem<Rotation>> rotation = robot.lookup("#rotation").queryComboBox();
+        selectRotationMode(RotationMode.ODD_CLOCKWISE_EVEN_COUNTERCLOCKWISE);
+        WaitForAsyncUtils.waitForAsyncFx(2000, () -> victim.resetView());
+        assertEquals(RotationMode.ALL_PAGES, rotationType.getValue().key());
+        assertFalse(rotation.isDisabled());
+        assertTrue(rotation.isVisible());
     }
 
     @Test
     public void reset() {
-        ComboBox<ComboItem<PredefinedSetOfPages>> rotationType = robot.lookup("#rotationType").queryComboBox();
+        ComboBox<ComboItem<RotationMode>> rotationType = robot.lookup("#rotationType").queryComboBox();
         ComboBox<ComboItem<Rotation>> rotation = robot.lookup("#rotation").queryComboBox();
         Map<String, String> data = new HashMap<>();
         data.put("rotation", Rotation.DEGREES_270.toString());
         data.put("rotationType", PredefinedSetOfPages.EVEN_PAGES.toString());
         WaitForAsyncUtils.waitForAsyncFx(2000, () -> victim.restoreStateFrom(data));
         assertEquals(Rotation.DEGREES_270, rotation.getSelectionModel().getSelectedItem().key());
-        assertEquals(PredefinedSetOfPages.EVEN_PAGES, rotationType.getSelectionModel().getSelectedItem().key());
+        assertEquals(RotationMode.EVEN_PAGES, rotationType.getSelectionModel().getSelectedItem().key());
         WaitForAsyncUtils.waitForAsyncFx(2000, () -> victim.resetView());
         assertEquals(Rotation.DEGREES_90, rotation.getSelectionModel().getSelectedItem().key());
-        assertEquals(PredefinedSetOfPages.ALL_PAGES, rotationType.getSelectionModel().getSelectedItem().key());
+        assertEquals(RotationMode.ALL_PAGES, rotationType.getSelectionModel().getSelectedItem().key());
+    }
+
+    private void selectRotationMode(RotationMode mode) {
+        ComboBox<ComboItem<RotationMode>> rotationType = robot.lookup("#rotationType").queryComboBox();
+        WaitForAsyncUtils.waitForAsyncFx(2000, () -> rotationType.getSelectionModel().select(
+                rotationType.getItems().stream().filter(i -> i.key() == mode).findFirst().orElseThrow()));
     }
 }
