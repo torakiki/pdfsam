@@ -215,12 +215,6 @@ public class SelectionTable extends TableView<SelectionTableRowData> implements 
 
     private void initItemsSectionContextMenu(ContextMenu contextMenu, boolean canDuplicate, boolean canMove) {
 
-        MenuItem replaceSelected = createMenuItem(i18n().tr("Replace document"), null);
-        replaceSelected.setOnAction(e -> chooseReplacement());
-        contextMenu.getItems().add(replaceSelected);
-        selectionChangedConsumer = selectionChangedConsumer.andThen(
-                e -> replaceSelected.setDisable(!e.isSingleSelection()));
-
         MenuItem removeSelected = createMenuItem(i18n().tr("Remove"), UniconsLine.MINUS);
         removeSelected.setOnAction(e -> eventStudio().broadcast(new RemoveSelectedEvent(), toolBinding()));
         removeSelected.setAccelerator(new KeyCodeCombination(KeyCode.DELETE));
@@ -309,6 +303,14 @@ public class SelectionTable extends TableView<SelectionTableRowData> implements 
                 duplicateDown.setDisable(e.isClearSelection());
             });
         }
+
+        var replaceSelected = createMenuItem(i18n().tr("Replace document"), UniconsLine.REPEAT);
+        replaceSelected.setOnAction(e -> chooseReplacement());
+        replaceSelected.setAccelerator(
+                new KeyCodeCombination(KeyCode.R, KeyCombination.SHORTCUT_DOWN, KeyCombination.ALT_DOWN));
+        contextMenu.getItems().add(replaceSelected);
+        selectionChangedConsumer = selectionChangedConsumer.andThen(
+                e -> replaceSelected.setDisable(!e.isSingleSelection()));
     }
 
     private void initBottomSectionContextMenu(ContextMenu contextMenu) {
@@ -590,14 +592,7 @@ public class SelectionTable extends TableView<SelectionTableRowData> implements 
     }
 
     private void chooseReplacement() {
-        if (getSelectionModel().getSelectedIndices().size() != 1) {
-            return;
-        }
         var chooser = Choosers.fileChooser(i18n().tr("Replace document"), FileType.PDF);
-        var parent = getSelectionModel().getSelectedItem().descriptor().getFile().getAbsoluteFile().getParentFile();
-        if (parent != null && parent.isDirectory()) {
-            chooser.setInitialDirectory(parent.toPath());
-        }
         var replacement = chooser.showOpenSingleDialog(getScene().getWindow());
         if (replacement != null) {
             replaceSelectedDocument(replacement.toFile());
@@ -608,30 +603,22 @@ public class SelectionTable extends TableView<SelectionTableRowData> implements 
      * Replace the selected row in place, keeping user settings but loading fresh document metadata.
      */
     void replaceSelectedDocument(File replacement) {
-        if (replacement == null || !replacement.isFile() || !FileType.PDF.matches(replacement.getName())
-                || getSelectionModel().getSelectedIndices().size() != 1) {
-            return;
-        }
         var previous = getSelectionModel().getSelectedItem();
-        if (previous.descriptor().getFile().equals(replacement)) {
-            return;
+        if (!previous.descriptor().getFile().equals(replacement)) {
+            var descriptor = PdfDocumentDescriptor.newDescriptorNoPassword(replacement);
+            var row = previous.fromDescriptor(descriptor);
+
+            getSortOrder().clear();
+            var index = getItems().indexOf(previous);
+            getItems().set(index, row);
+            previous.invalidate();
+            getSelectionModel().clearAndSelect(index);
+            getFocusModel().focus(index);
+
+            var loadEvent = new PdfLoadRequest(toolBinding());
+            loadEvent.add(descriptor);
+            eventStudio().broadcast(loadEvent);
         }
-        var descriptor = PdfDocumentDescriptor.newDescriptorNoPassword(replacement);
-        var row = new SelectionTableRowData(descriptor);
-        row.pageSelection.set(previous.pageSelection.get());
-        row.pace.set(previous.pace.get());
-        row.reverse.set(previous.reverse.get());
-
-        getSortOrder().clear();
-        int index = getItems().indexOf(previous);
-        getItems().set(index, row);
-        previous.invalidate();
-        getSelectionModel().clearAndSelect(index);
-        getFocusModel().focus(index);
-
-        var loadEvent = new PdfLoadRequest(toolBinding());
-        loadEvent.add(descriptor);
-        eventStudio().broadcast(loadEvent);
     }
 
     @EventListener
