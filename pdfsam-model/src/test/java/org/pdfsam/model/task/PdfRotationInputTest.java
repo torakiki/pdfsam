@@ -78,16 +78,37 @@ public class PdfRotationInputTest {
     }
 
     @Test
-    public void alternatingRotationUsesOriginalPageParity() {
-        var source = mock(PdfSource.class);
-        var victim = PdfRotationInput.alternating(source, Rotation.DEGREES_90, Rotation.DEGREES_270,
-                new PageRange(2, 4));
+    public void alternatingRotationRespectsPageRange() {
+        var victim = PdfRotationInput.alternating(mock(PdfSource.class), Rotation.DEGREES_90,
+                Rotation.DEGREES_270, new PageRange(2, 4));
         assertEquals(Set.of(2, 3, 4), victim.getPages(5));
+    }
+
+    @Test
+    public void alternatingRotationUsesOriginalPageParity() {
+        var victim = PdfRotationInput.alternating(mock(PdfSource.class), Rotation.DEGREES_90,
+                Rotation.DEGREES_270, new PageRange(2, 4));
         assertEquals(Rotation.DEGREES_270, victim.rotationForPage(2));
         assertEquals(Rotation.DEGREES_90, victim.rotationForPage(3));
         assertEquals(Rotation.DEGREES_270, victim.rotationForPage(4));
-        assertEquals(victim, PdfRotationInput.alternating(source, Rotation.DEGREES_90, Rotation.DEGREES_270,
-                new PageRange(2, 4)));
+    }
+
+    @Test
+    public void equalAlternatingRotationInputs() {
+        var source = mock(PdfSource.class);
+        var victim = PdfRotationInput.alternating(source, Rotation.DEGREES_90, Rotation.DEGREES_270,
+                new PageRange(2, 4));
+        var other = PdfRotationInput.alternating(source, Rotation.DEGREES_90, Rotation.DEGREES_270,
+                new PageRange(2, 4));
+        assertEquals(victim, other);
+        assertEquals(victim.hashCode(), other.hashCode());
+    }
+
+    @Test
+    public void alternatingRotationDiffersFromSingleRotation() {
+        var source = mock(PdfSource.class);
+        var victim = PdfRotationInput.alternating(source, Rotation.DEGREES_90, Rotation.DEGREES_270,
+                new PageRange(2, 4));
         assertNotEquals(victim, new PdfRotationInput(source, Rotation.DEGREES_90, new PageRange(2, 4)));
     }
 

@@ -96,37 +96,68 @@ public class RotateOptionsPaneTest   {
     }
 
     @Test
-    public void alternatingRotationModesAndWorkspace() {
-        ComboBox<ComboItem<RotationMode>> rotationType = robot.lookup("#rotationType").queryComboBox();
-        ComboBox<ComboItem<Rotation>> rotation = robot.lookup("#rotation").queryComboBox();
-        RotateParametersBuilder builder = mock(RotateParametersBuilder.class);
+    public void applyOddClockwiseEvenCounterclockwise() {
+        var builder = mock(RotateParametersBuilder.class);
         Consumer<String> onError = mock(Consumer.class);
-        WaitForAsyncUtils.waitForAsyncFx(2000, () -> {
-            rotationType.getSelectionModel().select(rotationType.getItems().stream()
-                    .filter(i -> i.key() == RotationMode.ODD_CLOCKWISE_EVEN_COUNTERCLOCKWISE).findFirst().orElseThrow());
-            assertTrue(rotation.isDisabled());
-            assertFalse(rotation.isVisible());
-            victim.apply(builder, onError);
-            Map<String, String> data = new HashMap<>();
-            victim.saveStateTo(data);
-            assertEquals(RotationMode.ODD_CLOCKWISE_EVEN_COUNTERCLOCKWISE.name(), data.get("rotationType"));
-            victim.resetView();
-            assertFalse(rotation.isDisabled());
-            assertTrue(rotation.isVisible());
-            victim.restoreStateFrom(data);
-            assertEquals(RotationMode.ODD_CLOCKWISE_EVEN_COUNTERCLOCKWISE, rotationType.getValue().key());
-            assertTrue(rotation.isDisabled());
-            assertFalse(rotation.isVisible());
-            rotationType.getSelectionModel().select(rotationType.getItems().stream()
-                    .filter(i -> i.key() == RotationMode.ODD_COUNTERCLOCKWISE_EVEN_CLOCKWISE).findFirst().orElseThrow());
-            victim.apply(builder, onError);
-            rotationType.getSelectionModel().selectFirst();
-            assertFalse(rotation.isDisabled());
-            assertTrue(rotation.isVisible());
-        });
+        selectRotationMode(RotationMode.ODD_CLOCKWISE_EVEN_COUNTERCLOCKWISE);
+        WaitForAsyncUtils.waitForAsyncFx(2000, () -> victim.apply(builder, onError));
         verify(builder).alternatingRotation(Rotation.DEGREES_90, Rotation.DEGREES_270);
+        verify(onError, never()).accept(anyString());
+    }
+
+    @Test
+    public void applyOddCounterclockwiseEvenClockwise() {
+        var builder = mock(RotateParametersBuilder.class);
+        Consumer<String> onError = mock(Consumer.class);
+        selectRotationMode(RotationMode.ODD_COUNTERCLOCKWISE_EVEN_CLOCKWISE);
+        WaitForAsyncUtils.waitForAsyncFx(2000, () -> victim.apply(builder, onError));
         verify(builder).alternatingRotation(Rotation.DEGREES_270, Rotation.DEGREES_90);
         verify(onError, never()).accept(anyString());
+    }
+
+    @Test
+    public void rotationAngleUnavailableForAlternatingModes() {
+        ComboBox<ComboItem<Rotation>> rotation = robot.lookup("#rotation").queryComboBox();
+        selectRotationMode(RotationMode.ODD_CLOCKWISE_EVEN_COUNTERCLOCKWISE);
+        assertTrue(rotation.isDisabled());
+        assertFalse(rotation.isVisible());
+        selectRotationMode(RotationMode.ODD_COUNTERCLOCKWISE_EVEN_CLOCKWISE);
+        assertTrue(rotation.isDisabled());
+        assertFalse(rotation.isVisible());
+        selectRotationMode(RotationMode.ALL_PAGES);
+        assertFalse(rotation.isDisabled());
+        assertTrue(rotation.isVisible());
+    }
+
+    @Test
+    public void saveAlternatingRotationMode() {
+        selectRotationMode(RotationMode.ODD_CLOCKWISE_EVEN_COUNTERCLOCKWISE);
+        Map<String, String> data = new HashMap<>();
+        victim.saveStateTo(data);
+        assertEquals(RotationMode.ODD_CLOCKWISE_EVEN_COUNTERCLOCKWISE.name(), data.get("rotationType"));
+    }
+
+    @Test
+    public void restoreAlternatingRotationMode() {
+        ComboBox<ComboItem<RotationMode>> rotationType = robot.lookup("#rotationType").queryComboBox();
+        ComboBox<ComboItem<Rotation>> rotation = robot.lookup("#rotation").queryComboBox();
+        Map<String, String> data = new HashMap<>();
+        data.put("rotationType", RotationMode.ODD_CLOCKWISE_EVEN_COUNTERCLOCKWISE.name());
+        WaitForAsyncUtils.waitForAsyncFx(2000, () -> victim.restoreStateFrom(data));
+        assertEquals(RotationMode.ODD_CLOCKWISE_EVEN_COUNTERCLOCKWISE, rotationType.getValue().key());
+        assertTrue(rotation.isDisabled());
+        assertFalse(rotation.isVisible());
+    }
+
+    @Test
+    public void resetAlternatingRotationMode() {
+        ComboBox<ComboItem<RotationMode>> rotationType = robot.lookup("#rotationType").queryComboBox();
+        ComboBox<ComboItem<Rotation>> rotation = robot.lookup("#rotation").queryComboBox();
+        selectRotationMode(RotationMode.ODD_CLOCKWISE_EVEN_COUNTERCLOCKWISE);
+        WaitForAsyncUtils.waitForAsyncFx(2000, () -> victim.resetView());
+        assertEquals(RotationMode.ALL_PAGES, rotationType.getValue().key());
+        assertFalse(rotation.isDisabled());
+        assertTrue(rotation.isVisible());
     }
 
     @Test
@@ -142,5 +173,11 @@ public class RotateOptionsPaneTest   {
         WaitForAsyncUtils.waitForAsyncFx(2000, () -> victim.resetView());
         assertEquals(Rotation.DEGREES_90, rotation.getSelectionModel().getSelectedItem().key());
         assertEquals(RotationMode.ALL_PAGES, rotationType.getSelectionModel().getSelectedItem().key());
+    }
+
+    private void selectRotationMode(RotationMode mode) {
+        ComboBox<ComboItem<RotationMode>> rotationType = robot.lookup("#rotationType").queryComboBox();
+        WaitForAsyncUtils.waitForAsyncFx(2000, () -> rotationType.getSelectionModel().select(
+                rotationType.getItems().stream().filter(i -> i.key() == mode).findFirst().orElseThrow()));
     }
 }
