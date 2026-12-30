@@ -22,6 +22,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.pdfsam.model.io.FileType;
 
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.Set;
@@ -111,7 +112,31 @@ public final class Validators {
      * @see Validators#validEmpty(Validator)
      */
     public static Validator<String> existingDirectory() {
-        return v -> isNotBlank(v) && Files.isDirectory(Paths.get(v));
+        return v -> {
+            try {
+                return isNotBlank(v) && Files.isDirectory(Paths.get(v));
+            } catch (InvalidPathException e) {
+                return false;
+            }
+        };
+    }
+
+    /**
+     * @return a validator checking whether a non-blank input represents a valid path.
+     * The path does not need to exist.
+     */
+    public static Validator<String> validPath() {
+        return v -> {
+            if (!isNotBlank(v)) {
+                return false;
+            }
+            try {
+                Paths.get(v);
+                return true;
+            } catch (InvalidPathException e) {
+                return false;
+            }
+        };
     }
 
     /**

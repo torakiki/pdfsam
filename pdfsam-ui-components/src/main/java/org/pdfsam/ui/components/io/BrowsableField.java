@@ -26,7 +26,6 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.input.Clipboard;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
-import org.pdfsam.core.support.validation.Validator;
 import org.pdfsam.model.ui.workspace.RestorableView;
 import org.pdfsam.ui.components.commons.ValidableTextField;
 import org.pdfsam.ui.components.support.FXValidationSupport;
@@ -39,10 +38,12 @@ import java.nio.file.Paths;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 import static org.apache.commons.lang3.StringUtils.EMPTY;
 import static org.apache.commons.lang3.StringUtils.defaultString;
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
+import static org.pdfsam.core.context.ApplicationContext.app;
 import static org.pdfsam.i18n.I18nContext.i18n;
 
 /**
@@ -114,21 +115,23 @@ abstract class BrowsableField extends HBox implements RestorableView {
     }
 
     /**
-     * Adds OS-specific path validation while preserving the original field validator.
+     * Resolves a non-blank path, optionally against the current working path.
+     * Returns an empty result for blank or invalid input.
      */
-    protected Validator<String> withOutputPathValidation(Validator<String> validator, String errorMessage) {
-        return value -> {
+    Optional<Path> resolvePath(String value, boolean resolveAgainstWorkingPath,
+            Consumer<InvalidPathException> onInvalidPath) {
+        if (isNotBlank(value)) {
             try {
-                if (isNotBlank(value)) {
-                    Paths.get(value);
+                var path = Paths.get(value);
+                if (resolveAgainstWorkingPath && !path.isAbsolute()) {
+                    return Optional.of(app().runtimeState().workingPathValue().map(w -> w.resolve(path)).orElse(path));
                 }
-                textField.setErrorMessage(errorMessage);
-                return validator.isValid(value);
+                return Optional.of(path);
             } catch (InvalidPathException e) {
-                textField.setErrorMessage(invalidOutputPathMessage(e));
-                return false;
+                onInvalidPath.accept(e);
             }
-        };
+        }
+        return Optional.empty();
     }
 
     protected String invalidOutputPathMessage(InvalidPathException e) {

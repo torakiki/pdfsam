@@ -28,15 +28,12 @@ import org.sejda.model.output.FileTaskOutput;
 import org.sejda.model.parameter.base.SingleOutputTaskParameters;
 
 import java.io.File;
-import java.nio.file.InvalidPathException;
-import java.nio.file.Paths;
 import java.util.Optional;
 import java.util.function.Consumer;
 
 import static java.util.Objects.nonNull;
 import static org.apache.commons.lang3.StringUtils.defaultString;
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
-import static org.pdfsam.core.context.ApplicationContext.app;
 import static org.pdfsam.i18n.I18nContext.i18n;
 
 /**
@@ -76,18 +73,12 @@ public class BrowsablePdfOutputField extends BrowsableFileField
     public void apply(SingleOutputTaskParametersBuilder<?> builder, Consumer<String> onError) {
         String output = getTextField().getText();
         if (isNotBlank(output)) {
-            try {
-                var path = Paths.get(output);
-                //if not absolute, resolve against working path
-                if (!path.isAbsolute()) {
-                    getTextField().setText(
-                            app().runtimeState().workingPathValue().map(w -> w.resolve(output)).orElse(path).toString());
-                }
-            } catch (InvalidPathException e) {
+            var path = resolvePath(output, true, e -> onError.accept(invalidOutputPathMessage(e)));
+            if (path.isEmpty()) {
                 getTextField().validate();
-                onError.accept(invalidOutputPathMessage(e));
                 return;
             }
+            getTextField().setText(path.get().toString());
         }
         getTextField().validate();
         if (getTextField().getValidationState() == FXValidationSupport.ValidationState.VALID) {

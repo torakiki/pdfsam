@@ -19,6 +19,7 @@
 package org.pdfsam.core.support.validation;
 
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Paths;
 
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
@@ -33,7 +34,11 @@ class FileValidator implements Validator<String> {
 
     @Override
     public boolean isValid(String input) {
-        return isNotBlank(input) && Files.exists(Paths.get(input));
+        try {
+            return isNotBlank(input) && Files.exists(Paths.get(input));
+        } catch (InvalidPathException e) {
+            return false;
+        }
     }
 
 }

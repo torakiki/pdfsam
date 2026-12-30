@@ -29,10 +29,11 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.function.Consumer;
 
+import static org.apache.commons.lang3.StringUtils.isBlank;
 import static org.pdfsam.core.context.ApplicationContext.app;
 import static org.pdfsam.core.context.StringPersistentProperty.WORKING_PATH;
 import static org.pdfsam.core.support.validation.Validators.and;
-import static org.pdfsam.core.support.validation.Validators.nonBlank;
+import static org.pdfsam.core.support.validation.Validators.validPath;
 import static org.pdfsam.eventstudio.StaticStudio.eventStudio;
 import static org.pdfsam.i18n.I18nContext.i18n;
 import static org.sejda.model.output.FileOrDirectoryTaskOutput.directory;
@@ -51,8 +52,7 @@ public class BrowsableOutputDirectoryField extends BrowsableDirectoryField
 
     BrowsableOutputDirectoryField(ApplicationContext context) {
         context.persistentSettings().get(WORKING_PATH).ifPresent(getTextField()::setText);
-        getTextField().setValidator(withOutputPathValidation(and(nonBlank(), v -> !Files.isRegularFile(Paths.get(v))),
-                i18n().tr("Select an existing directory")));
+        getTextField().setValidator(and(validPath(), v -> !Files.isRegularFile(Paths.get(v))));
         setFieldPromptAndAccessibleText(i18n().tr("Output directory"));
         setBrowseButtonAccessibleText(i18n().tr("Browse for output directory"));
     }
@@ -61,8 +61,17 @@ public class BrowsableOutputDirectoryField extends BrowsableDirectoryField
     public void apply(MultipleOutputTaskParametersBuilder<? extends SingleOrMultipleOutputTaskParameters> builder,
             Consumer<String> onError) {
         getTextField().validate();
+        String value = getTextField().getText();
+        if (isBlank(value)) {
+            onError.accept(i18n().tr("The output directory is required"));
+            return;
+        }
+        var path = resolvePath(value, false, e -> onError.accept(invalidOutputPathMessage(e)));
+        if (path.isEmpty()) {
+            return;
+        }
         if (getTextField().getValidationState() == FXValidationSupport.ValidationState.VALID) {
-            var output = Paths.get(getTextField().getText());
+            var output = path.get();
             if (!Files.exists(output)) {
                 eventStudio().broadcast(new NonExistingOutputDirectoryEvent(output));
             }
@@ -72,7 +81,7 @@ public class BrowsableOutputDirectoryField extends BrowsableDirectoryField
                 onError.accept(i18n().tr("An existing output directory is required"));
             }
         } else {
-            onError.accept(getTextField().getErrorMessage());
+            onError.accept(i18n().tr("The output directory is required"));
         }
     }
 }

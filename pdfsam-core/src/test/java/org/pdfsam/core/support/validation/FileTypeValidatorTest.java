@@ -41,6 +41,12 @@ public class FileTypeValidatorTest {
     }
 
     @Test
+    public void invalidPath() {
+        Validator<String> victim = Validators.existingFileType(FileType.PDF);
+        assertFalse(victim.isValid("invalid\0file.pdf"));
+    }
+
+    @Test
     public void existingAll() throws IOException {
         Validator<String> victim = Validators.existingFileType(FileType.ALL);
         Path test = Files.createTempFile("tmp", ".norris");

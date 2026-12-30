@@ -40,6 +40,11 @@ public class FileValidatorTest {
     }
 
     @Test
+    public void invalidPath() {
+        assertFalse(victim.isValid("invalid\0file"));
+    }
+
+    @Test
     public void testPositive() throws IOException {
         Path test = Files.createTempFile("tmp", "test");
         assertTrue(victim.isValid(test.toAbsolutePath().toString()));
