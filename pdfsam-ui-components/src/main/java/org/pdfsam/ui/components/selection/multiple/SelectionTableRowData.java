@@ -53,12 +53,21 @@ public final class SelectionTableRowData {
 
     public SelectionTableRowData duplicate() {
         descriptor.retain();
-        var dupe = new SelectionTableRowData(descriptor);
-        dupe.pageSelection.set(pageSelection.get());
-        dupe.reverse.set(reverse.get());
-        dupe.pace.set(pace.get());
+        var dupe = fromDescriptor(descriptor);
         dupe.selectedPages.set(selectedPages.get());
         return dupe;
+    }
+
+    /**
+     * Creates a row for the given descriptor, preserving the selection settings.
+     */
+    SelectionTableRowData fromDescriptor(PdfDocumentDescriptor descriptor) {
+        var row = new SelectionTableRowData(descriptor);
+        row.pageSelection.set(pageSelection.get());
+        row.reverse.set(reverse.get());
+        row.pace.set(pace.get());
+        row.selectedPages.set(row.calculateSelectedPages());
+        return row;
     }
 
     private int calculateSelectedPages() {
