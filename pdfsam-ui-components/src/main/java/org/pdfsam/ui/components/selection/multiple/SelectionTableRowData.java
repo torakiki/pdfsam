@@ -53,9 +53,7 @@ public final class SelectionTableRowData {
 
     public SelectionTableRowData duplicate() {
         descriptor.retain();
-        var dupe = fromDescriptor(descriptor);
-        dupe.selectedPages.set(selectedPages.get());
-        return dupe;
+        return fromDescriptor(descriptor);
     }
 
     /**
