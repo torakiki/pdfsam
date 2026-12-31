@@ -32,7 +32,7 @@
     <parent>
         <groupId>com.soberlemur</groupId>
         <artifactId>soberlemur-parent</artifactId>
-        <version>1.0.26</version>
+        <version>1.0.27</version>
     </parent>
 
     <profiles>
@@ -263,7 +263,7 @@
                 <plugin>
                     <groupId>org.codehaus.mojo</groupId>
                     <artifactId>exec-maven-plugin</artifactId>
-                    <version>3.6.4</version>
+                    <version>3.8.0</version>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
@@ -273,7 +273,7 @@
                 <plugin>
                     <groupId>org.codehaus.mojo</groupId>
                     <artifactId>build-helper-maven-plugin</artifactId>
-                    <version>3.6.2</version>
+                    <version>3.9.0</version>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
@@ -299,7 +299,7 @@
         <brotli.dec.version>0.1.2</brotli.dec.version>
         <ikonli.version>12.4.0</ikonli.version>
         <testfx.version>4.0.18</testfx.version>
-        <javafx.version>25.0.5</javafx.version>
+        <javafx.version>25.0.5.1</javafx.version>
         <jakarta-el.version>4.0.2</jakarta-el.version>
         <jakarta.inject.version>2.0.1</jakarta.inject.version>
         <validation.api.version>3.0.2</validation.api.version>
