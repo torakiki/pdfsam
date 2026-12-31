@@ -25,10 +25,13 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.TableRow;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.DataFormat;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
 import org.apache.commons.lang3.StringUtils;
@@ -39,6 +42,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
+import org.kordamp.ikonli.javafx.FontIcon;
+import org.kordamp.ikonli.unicons.UniconsLine;
 import org.mockito.ArgumentCaptor;
 import org.pdfsam.core.context.BooleanPersistentProperty;
 import org.pdfsam.core.support.EncryptionUtils;
@@ -65,6 +70,7 @@ import org.testfx.util.WaitForAsyncUtils;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -77,6 +83,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -389,6 +396,102 @@ public class SelectionTableTest {
     }*/
 
     @Test
+    public void replaceDocumentKeepsPosition() throws Exception {
+        var file = Files.createFile(folder.resolve("replacement.pdf")).toFile();
+        WaitForAsyncUtils.waitForAsyncFx(2000, () -> {
+            var previous = victim.getItems().get(0);
+            var next = victim.getItems().get(2);
+            victim.getSelectionModel().clearAndSelect(1);
+            victim.replaceSelectedDocument(file);
+
+            assertEquals(4, victim.getItems().size());
+            assertSame(previous, victim.getItems().get(0));
+            assertEquals(file, victim.getItems().get(1).descriptor().getFile());
+            assertSame(next, victim.getItems().get(2));
+        });
+    }
+
+    @Test
+    public void replaceDocumentLoadsNewDescriptor() throws Exception {
+        var file = Files.createFile(folder.resolve("replacement.pdf")).toFile();
+        WaitForAsyncUtils.waitForAsyncFx(2000, () -> {
+            victim.getItems().get(1).descriptor().setPassword("old-password");
+            var requests = new ArrayList<PdfLoadRequest>();
+            eventStudio().add(PdfLoadRequest.class, requests::add);
+            // EventStudio can replay queued requests from the initial document load.
+            requests.clear();
+            victim.getSelectionModel().clearAndSelect(1);
+            victim.replaceSelectedDocument(file);
+
+            var descriptor = victim.getItems().get(1).descriptor();
+            assertTrue(isBlank(descriptor.getPassword()));
+            assertEquals(1, requests.size());
+            assertEquals(List.of(descriptor), List.copyOf(requests.getFirst().getDocuments()));
+        });
+    }
+
+    @Test
+    public void replaceDocumentReleasesPreviousDescriptor() throws Exception {
+        var file = Files.createFile(folder.resolve("replacement.pdf")).toFile();
+        WaitForAsyncUtils.waitForAsyncFx(2000, () -> {
+            var original = victim.getItems().get(1);
+            victim.getSelectionModel().clearAndSelect(1);
+            victim.replaceSelectedDocument(file);
+            assertFalse(original.descriptor().hasReferences());
+        });
+    }
+
+    @Test
+    public void replaceDocumentKeepsSelection() throws Exception {
+        var file = Files.createFile(folder.resolve("replacement.pdf")).toFile();
+        WaitForAsyncUtils.waitForAsyncFx(2000, () -> {
+            victim.getSelectionModel().clearAndSelect(1);
+            victim.replaceSelectedDocument(file);
+            assertSame(victim.getItems().get(1), victim.getSelectionModel().getSelectedItem());
+            assertEquals(1, victim.getFocusModel().getFocusedIndex());
+        });
+    }
+
+    @Test
+    public void replaceDocumentRequiresSingleSelection() {
+        WaitForAsyncUtils.waitForAsyncFx(2000, () -> {
+            var replace = replaceMenuItem();
+            victim.getSelectionModel().clearSelection();
+            assertTrue(replace.isDisable());
+            victim.getSelectionModel().selectIndices(0, 1);
+            assertTrue(replace.isDisable());
+            victim.getSelectionModel().clearAndSelect(1);
+            assertFalse(replace.isDisable());
+        });
+    }
+
+    @Test
+    public void replaceDocumentIgnoresSameFile() {
+        WaitForAsyncUtils.waitForAsyncFx(2000, () -> {
+            var original = victim.getItems().get(1);
+            victim.getSelectionModel().clearAndSelect(1);
+            victim.replaceSelectedDocument(original.descriptor().getFile());
+            assertSame(original, victim.getItems().get(1));
+            assertTrue(original.descriptor().hasReferences());
+        });
+    }
+
+    @Test
+    public void replaceDocumentMenuConfiguration() {
+        WaitForAsyncUtils.waitForAsyncFx(2000, () -> {
+            var items = victim.getContextMenu().getItems();
+            var replace = replaceMenuItem();
+            var duplicate = items.stream().filter(item -> i18n().tr("Duplicate").equals(item.getText()))
+                    .findFirst().orElseThrow();
+
+            assertEquals(items.indexOf(duplicate) + 1, items.indexOf(replace));
+            assertEquals(UniconsLine.REPEAT, ((FontIcon) replace.getGraphic()).getIconCode());
+            assertEquals(new KeyCodeCombination(KeyCode.R, KeyCombination.SHORTCUT_DOWN, KeyCombination.ALT_DOWN),
+                    replace.getAccelerator());
+        });
+    }
+
+    @Test
     @Tag("NoHeadless")
     public void scrollsTableWhenEdgeReached() throws Exception {
         var loadEvent = new PdfLoadRequest(MODULE);
@@ -672,6 +775,11 @@ public class SelectionTableTest {
         return robot.lookup(".table-row-cell").queryAllAs(TableRow.class).stream()
                 .filter(r -> r.getItem() instanceof SelectionTableRowData data && data.descriptor().getFileName().equals(fileName))
                 .findFirst().orElseThrow();
+    }
+
+    private MenuItem replaceMenuItem() {
+        return victim.getContextMenu().getItems().stream()
+                .filter(item -> i18n().tr("Replace document").equals(item.getText())).findFirst().orElseThrow();
     }
 
     private PdfDocumentDescriptor populate() throws Exception {

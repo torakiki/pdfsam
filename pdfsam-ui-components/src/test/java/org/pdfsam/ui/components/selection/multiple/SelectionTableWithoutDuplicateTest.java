@@ -82,6 +82,12 @@ public class SelectionTableWithoutDuplicateTest {
         assertTrue(robot.lookup(i18n().tr("Set destination")).tryQuery().isPresent());
     }
 
+    @Test
+    public void replaceDocumentIsAvailable() {
+        assertTrue(victim.getContextMenu().getItems().stream()
+                .anyMatch(item -> i18n().tr("Replace document").equals(item.getText())));
+    }
+
     private PdfDocumentDescriptor populate() throws Exception {
         var file = Files.createFile(folder.resolve("temp.pdf"));
         PdfLoadRequest loadEvent = new PdfLoadRequest(MODULE);

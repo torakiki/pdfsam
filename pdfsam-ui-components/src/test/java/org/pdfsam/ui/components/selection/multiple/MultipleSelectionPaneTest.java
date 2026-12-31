@@ -2,10 +2,6 @@ package org.pdfsam.ui.components.selection.multiple;
 
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
-import javafx.scene.control.MenuItem;
-import javafx.scene.input.KeyCode;
-import javafx.scene.input.KeyCodeCombination;
-import javafx.scene.input.KeyCombination;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -14,8 +10,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
-import org.kordamp.ikonli.javafx.FontIcon;
-import org.kordamp.ikonli.unicons.UniconsLine;
 import org.pdfsam.i18n.SetLocaleRequest;
 import org.pdfsam.model.pdf.PdfDocumentDescriptor;
 import org.pdfsam.model.pdf.PdfLoadRequest;
@@ -30,17 +24,12 @@ import org.testfx.util.WaitForAsyncUtils;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
-import static org.apache.commons.lang3.StringUtils.isBlank;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.pdfsam.eventstudio.StaticStudio.eventStudio;
 import static org.pdfsam.i18n.I18nContext.i18n;
@@ -106,137 +95,6 @@ class MultipleSelectionPaneTest {
     }
 
     @Test
-    public void replaceDocumentKeepsPosition() throws Exception {
-        var file = Files.createFile(folder.resolve("replacement.pdf")).toFile();
-        WaitForAsyncUtils.waitForAsyncFx(2000, () -> {
-            var table = victim.table();
-            var first = table.getItems().get(0);
-            var last = table.getItems().get(2);
-            table.getSelectionModel().clearAndSelect(1);
-            table.replaceSelectedDocument(file);
-
-            assertEquals(3, table.getItems().size());
-            assertSame(first, table.getItems().get(0));
-            assertEquals(file, table.getItems().get(1).descriptor().getFile());
-            assertSame(last, table.getItems().get(2));
-        });
-    }
-
-    @Test
-    public void replaceDocumentLoadsNewDescriptor() throws Exception {
-        var file = Files.createFile(folder.resolve("replacement.pdf")).toFile();
-        WaitForAsyncUtils.waitForAsyncFx(2000, () -> {
-            var table = victim.table();
-            table.getItems().get(1).descriptor().setPassword("old-password");
-            var requests = new ArrayList<PdfLoadRequest>();
-            eventStudio().add(PdfLoadRequest.class, requests::add);
-            // EventStudio can replay queued requests from the initial document load.
-            requests.clear();
-            table.getSelectionModel().clearAndSelect(1);
-            table.replaceSelectedDocument(file);
-
-            var descriptor = table.getItems().get(1).descriptor();
-            assertTrue(isBlank(descriptor.getPassword()));
-            assertEquals(1, requests.size());
-            assertEquals(List.of(descriptor), List.copyOf(requests.getFirst().getDocuments()));
-        });
-    }
-
-    @Test
-    public void replaceDocumentReleasesPreviousDescriptor() throws Exception {
-        var file = Files.createFile(folder.resolve("replacement.pdf")).toFile();
-        WaitForAsyncUtils.waitForAsyncFx(2000, () -> {
-            var table = victim.table();
-            var original = table.getItems().get(1);
-            table.getSelectionModel().clearAndSelect(1);
-            table.replaceSelectedDocument(file);
-            assertFalse(original.descriptor().hasReferences());
-        });
-    }
-
-    @Test
-    public void replaceDocumentKeepsSelection() throws Exception {
-        var file = Files.createFile(folder.resolve("replacement.pdf")).toFile();
-        WaitForAsyncUtils.waitForAsyncFx(2000, () -> {
-            var table = victim.table();
-            table.getSelectionModel().clearAndSelect(1);
-            table.replaceSelectedDocument(file);
-            assertSame(table.getItems().get(1), table.getSelectionModel().getSelectedItem());
-            assertEquals(1, table.getFocusModel().getFocusedIndex());
-        });
-    }
-
-    @Test
-    public void replaceDocumentUpdatesTotal() throws Exception {
-        var file = Files.createFile(folder.resolve("replacement.pdf")).toFile();
-        WaitForAsyncUtils.waitForAsyncFx(2000, () -> {
-            var table = victim.table();
-            table.getItems().get(1).pageSelection.set("2-4");
-            table.getSelectionModel().clearAndSelect(1);
-            table.replaceSelectedDocument(file);
-            table.getItems().get(1).descriptor().pages(3);
-        });
-        WaitForAsyncUtils.waitForFxEvents();
-        WaitForAsyncUtils.waitForAsyncFx(2000, () -> assertEquals(i18n().tr("Total pages: {0}", "12"),
-                ((Label) victim.getBottom()).getText()));
-    }
-
-    @Test
-    public void replaceDocumentRequiresSingleSelection() throws Exception {
-        WaitForAsyncUtils.waitForAsyncFx(2000, () -> {
-            var table = victim.table();
-            var replace = replaceMenuItem(table);
-            table.getSelectionModel().clearSelection();
-            assertTrue(replace.isDisable());
-            table.getSelectionModel().selectIndices(0, 1);
-            assertTrue(replace.isDisable());
-            table.getSelectionModel().clearAndSelect(1);
-            assertFalse(replace.isDisable());
-        });
-    }
-
-    @Test
-    public void replaceDocumentIgnoresSameFile() throws Exception {
-        WaitForAsyncUtils.waitForAsyncFx(2000, () -> {
-            var table = victim.table();
-            var original = table.getItems().get(1);
-            table.getSelectionModel().clearAndSelect(1);
-            table.replaceSelectedDocument(original.descriptor().getFile());
-            assertSame(original, table.getItems().get(1));
-            assertTrue(original.descriptor().hasReferences());
-        });
-    }
-
-    @Test
-    public void replaceDocumentMenuConfiguration() throws Exception {
-        WaitForAsyncUtils.waitForAsyncFx(2000, () -> {
-            var table = victim.table();
-            var items = table.getContextMenu().getItems();
-            var replace = replaceMenuItem(table);
-            var duplicate = items.stream().filter(item -> i18n().tr("Duplicate").equals(item.getText()))
-                    .findFirst().orElseThrow();
-
-            assertEquals(items.indexOf(duplicate) + 1, items.indexOf(replace));
-            assertEquals(UniconsLine.REPEAT, ((FontIcon) replace.getGraphic()).getIconCode());
-            assertEquals(new KeyCodeCombination(KeyCode.R, KeyCombination.SHORTCUT_DOWN, KeyCombination.ALT_DOWN),
-                    replace.getAccelerator());
-        });
-    }
-
-    @Test
-    public void replaceDocumentAvailableWithoutDuplication() throws Exception {
-        WaitForAsyncUtils.waitForAsyncFx(2000, () -> {
-            var table = new SelectionTable(MODULE, false, false, FileColumn.NAME);
-            assertEquals(i18n().tr("Replace document"), replaceMenuItem(table).getText());
-        });
-    }
-
-    private MenuItem replaceMenuItem(SelectionTable table) {
-        return table.getContextMenu().getItems().stream()
-                .filter(item -> i18n().tr("Replace document").equals(item.getText())).findFirst().orElseThrow();
-    }
-
-    @Test
     @Tag("NoHeadless")
     public void totalIsUpdated() {
         Optional<SelectionTableRowData> item = victim.table().getItems().stream()
@@ -282,6 +140,19 @@ class MultipleSelectionPaneTest {
             eventStudio().broadcast(new DuplicateSelectedEvent(DuplicateType.BOTTOM), MODULE);
         });
         assertTotalIs(20);
+    }
+
+    @Test
+    public void totalIsUpdatedOnReplace() throws Exception {
+        var file = Files.createFile(folder.resolve("replacement.pdf")).toFile();
+        WaitForAsyncUtils.waitForAsyncFx(2000, () -> {
+            var table = victim.table();
+            table.getItems().get(1).pageSelection.set("2-4");
+            table.getSelectionModel().clearAndSelect(1);
+            table.replaceSelectedDocument(file);
+            table.getItems().get(1).descriptor().pages(3);
+        });
+        assertTotalIs(12);
     }
 
     @Test
